@@ -707,6 +707,56 @@ Describe 'Convert-PesterSyntax' {
                     Assertion = { { throw 'sample' } | Should -Throw }
                 }
                 @{
+                    Scenario  = 'a standalone subexpression'
+                    Assertion = { $({ throw 'sample' } | Should -Throw) }
+                }
+                @{
+                    Scenario  = 'a standalone array expression'
+                    Assertion = { @({ throw 'sample' } | Should -Throw) }
+                }
+                @{
+                    Scenario  = 'a captured subexpression'
+                    Assertion = {
+                        $captured = $({ throw 'sample' } | Should -Throw)
+                        $captured.Exception.Message | Should -Be 'sample'
+                    }
+                }
+                @{
+                    Scenario  = 'a captured array expression'
+                    Assertion = {
+                        $captured = @({ throw 'sample' } | Should -Throw)
+                        $captured[0].Exception.Message | Should -Be 'sample'
+                    }
+                }
+                @{
+                    Scenario  = 'a direct assignment from a try block'
+                    Assertion = {
+                        $captured = try
+                        {
+                            { throw 'sample' } | Should -Throw
+                        }
+                        catch
+                        {
+                            throw
+                        }
+
+                        $captured.Exception.Message | Should -Be 'sample'
+                    }
+                }
+                @{
+                    Scenario  = 'an uncaptured conditional inside an assigned script block'
+                    Assertion = {
+                        $check = {
+                            if ($true)
+                            {
+                                { throw 'sample' } | Should -Throw
+                            }
+                        }
+
+                        & $check
+                    }
+                }
+                @{
                     Scenario  = 'a multiline pipeline with an expected message'
                     Assertion = {
                         { throw 'sample' } |
@@ -797,6 +847,30 @@ Describe 'Convert-PesterSyntax' {
 
                 $result.Tests[0].Result | Should-Be -Expected 'Failed'
                 $result.Tests[0].ErrorRecord[0].Exception.Message | Should-MatchString -Expected 'different'
+            }
+        }
+
+        Context 'When a standalone array contains other output beside Should -Throw' {
+            It 'Should assign only the assertion pipeline to null' {
+                $mockScriptFilePath = Join-Path -Path $TestDrive -ChildPath 'Throw.Tests.ps1'
+                $mockScript = {
+                    @(
+                        'keep'
+                        $action | Should -Throw
+                    )
+                }
+                $expected = {
+                    @(
+                        'keep'
+                        $null = $action | Should-Throw
+                    )
+                }
+
+                Set-Content -Path $mockScriptFilePath -Value $mockScript
+
+                $result = Convert-PesterSyntax -Path $mockScriptFilePath -Pester6 -PassThru
+
+                $result | Should-BeString -Expected $expected.ToString() -TrimWhitespace
             }
         }
 

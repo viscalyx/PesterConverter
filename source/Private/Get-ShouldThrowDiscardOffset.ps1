@@ -46,7 +46,8 @@ function Get-ShouldThrowDiscardOffset
         }
     }
 
-    # Follow grouping parentheses while the assertion is the last command in each pipeline.
+    # Follow the output until a consumer or the current script block ends the search.
+    $discardOffset = $null
     $current = $CommandAst
     while ($current.Parent -is [System.Management.Automation.Language.PipelineAst] -and
         $current.Parent.PipelineElements[-1] -eq $current)
@@ -61,18 +62,34 @@ function Get-ShouldThrowDiscardOffset
 
         $parent = $pipeline.Parent
 
-        # Subexpressions and array expressions collect the output of their statement blocks.
-        if ($parent -is [System.Management.Automation.Language.NamedBlockAst] -or
-            ($parent -is [System.Management.Automation.Language.StatementBlockAst] -and
-                $parent.Parent -isnot [System.Management.Automation.Language.SubExpressionAst] -and
-                $parent.Parent -isnot [System.Management.Automation.Language.ArrayExpressionAst]))
+        # Keep the assignment inside the block so other statements can still return output.
+        while ($parent -is [System.Management.Automation.Language.StatementBlockAst])
         {
-            return $pipeline.Extent.StartOffset
+            $discardOffset ??= $pipeline.Extent.StartOffset
+            $parent = $parent.Parent
+
+            if ($parent -is [System.Management.Automation.Language.CatchClauseAst])
+            {
+                $parent = $parent.Parent
+            }
+
+            # Control-flow statements pass their body output to the enclosing scope.
+            if ($parent -is [System.Management.Automation.Language.StatementAst])
+            {
+                $parent = $parent.Parent
+            }
         }
 
-        # Follow a grouped pipeline only if the parentheses form a pipeline element.
-        if ($parent -isnot [System.Management.Automation.Language.ParenExpressionAst] -or
-            $parent.Parent -isnot [System.Management.Automation.Language.CommandExpressionAst])
+        if ($parent -is [System.Management.Automation.Language.NamedBlockAst])
+        {
+            return $discardOffset ?? $pipeline.Extent.StartOffset
+        }
+
+        # Only follow (), $(), and @() when they form a pipeline element.
+        if ($parent.Parent -isnot [System.Management.Automation.Language.CommandExpressionAst] -or
+            ($parent -isnot [System.Management.Automation.Language.ParenExpressionAst] -and
+                $parent -isnot [System.Management.Automation.Language.SubExpressionAst] -and
+                $parent -isnot [System.Management.Automation.Language.ArrayExpressionAst]))
         {
             break
         }

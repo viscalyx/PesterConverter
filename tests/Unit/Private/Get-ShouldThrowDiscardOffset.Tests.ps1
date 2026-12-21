@@ -16,6 +16,9 @@ AfterAll {
     $PSDefaultParameterValues.Remove('Mock:ModuleName')
     $PSDefaultParameterValues.Remove('Should-Invoke:ModuleName')
     $PSDefaultParameterValues.Remove('Should-NotInvoke:ModuleName')
+
+    # Unload the module being tested so that it doesn't impact any other tests.
+    Get-Module -Name $script:dscModuleName -All | Remove-Module -Force
 }
 
 Describe 'Get-ShouldThrowDiscardOffset' {
@@ -67,6 +70,30 @@ Describe 'Get-ShouldThrowDiscardOffset' {
             @{
                 Scenario  = 'an array expression captures the assertion output'
                 Assertion = { $captured = @($action | Should -Throw) }
+            }
+            @{
+                Scenario  = 'an array expression captures a conditional body'
+                Assertion = { $captured = @(if ($true) { $action | Should -Throw }) }
+            }
+            @{
+                Scenario  = 'a subexpression captures a loop body'
+                Assertion = { $captured = $(foreach ($action in $actions) { $action | Should -Throw }) }
+            }
+            @{
+                Scenario  = 'a variable captures a switch body'
+                Assertion = { $captured = switch ($value) { default { $action | Should -Throw } } }
+            }
+            @{
+                Scenario  = 'a variable captures a catch block'
+                Assertion = { $captured = try { throw 'sample' } catch { $action | Should -Throw } }
+            }
+            @{
+                Scenario  = 'a downstream command consumes the subexpression'
+                Assertion = { $($action | Should -Throw) | Out-Null }
+            }
+            @{
+                Scenario  = 'an array expression is a command argument'
+                Assertion = { Write-Output 'literal' @($action | Should -Throw) }
             }
             @{
                 Scenario  = 'the pass-through switch is abbreviated'
