@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added shared _Codex_ settings and coding instructions for contributors.
+
 ### Changed
 
 - Bump action Stale to v11
