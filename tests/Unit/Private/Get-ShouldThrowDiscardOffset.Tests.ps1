@@ -57,6 +57,18 @@ Describe 'Get-ShouldThrowDiscardOffset' {
                 Assertion = { ($action | Should -Throw) | Out-Null }
             }
             @{
+                Scenario  = 'the grouped assertion is a command argument'
+                Assertion = { Write-Output 'literal' ($action | Should -Throw) }
+            }
+            @{
+                Scenario  = 'a subexpression captures the assertion output'
+                Assertion = { $captured = $($action | Should -Throw) }
+            }
+            @{
+                Scenario  = 'an array expression captures the assertion output'
+                Assertion = { $captured = @($action | Should -Throw) }
+            }
+            @{
                 Scenario  = 'the pass-through switch is abbreviated'
                 Assertion = { $action | Should -Throw -Pass }
             }
@@ -66,7 +78,8 @@ Describe 'Get-ShouldThrowDiscardOffset' {
     Context 'When <Scenario>' -ForEach $preservedCases {
         It 'Should return no offset' {
             $commandAst = $Assertion.Ast.Find({
-                $args[0] -is [System.Management.Automation.Language.CommandAst]
+                $args[0] -is [System.Management.Automation.Language.CommandAst] -and
+                    $args[0].GetCommandName() -eq 'Should'
             }, $true)
 
             $parameters = @{

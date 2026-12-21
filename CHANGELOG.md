@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Convert-PesterSyntax` now discards the error record from standalone
   foreground `Should -Throw` assertions without **-PassThru** in _Pester_ 6.
+  The converter preserves output used in command arguments, `$()`, and `@()`.
   Background pipelines still return the job object
   ([issue #59](https://github.com/viscalyx/PesterConverter/issues/59)).
 

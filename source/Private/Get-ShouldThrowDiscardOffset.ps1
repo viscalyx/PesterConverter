@@ -59,18 +59,25 @@ function Get-ShouldThrowDiscardOffset
             return $null
         }
 
-        if ($pipeline.Parent -is [System.Management.Automation.Language.NamedBlockAst] -or
-            $pipeline.Parent -is [System.Management.Automation.Language.StatementBlockAst])
+        $parent = $pipeline.Parent
+
+        # Subexpressions and array expressions collect the output of their statement blocks.
+        if ($parent -is [System.Management.Automation.Language.NamedBlockAst] -or
+            ($parent -is [System.Management.Automation.Language.StatementBlockAst] -and
+                $parent.Parent -isnot [System.Management.Automation.Language.SubExpressionAst] -and
+                $parent.Parent -isnot [System.Management.Automation.Language.ArrayExpressionAst]))
         {
             return $pipeline.Extent.StartOffset
         }
 
-        if ($pipeline.Parent -isnot [System.Management.Automation.Language.ParenExpressionAst])
+        # Follow a grouped pipeline only if the parentheses form a pipeline element.
+        if ($parent -isnot [System.Management.Automation.Language.ParenExpressionAst] -or
+            $parent.Parent -isnot [System.Management.Automation.Language.CommandExpressionAst])
         {
             break
         }
 
-        $current = $pipeline.Parent.Parent
+        $current = $parent.Parent
     }
 
     return $null
