@@ -37,6 +37,18 @@ Describe 'Get-ShouldThrowDiscardOffset' {
     BeforeDiscovery {
         $preservedCases = @(
             @{
+                Scenario  = 'the assertion runs in the background'
+                Assertion = { $action | Should -Throw & }
+            }
+            @{
+                Scenario  = 'the outer pipeline runs in the background'
+                Assertion = { ($action | Should -Throw) & }
+            }
+            @{
+                Scenario  = 'the inner pipeline runs in the background'
+                Assertion = { ($action | Should -Throw &) }
+            }
+            @{
                 Scenario  = 'the grouped assertion is assigned'
                 Assertion = { $record = ($action | Should -Throw) }
             }

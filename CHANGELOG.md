@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added shared _Codex_ settings and coding instructions for contributors.
+- Added shared _Codex_ settings and coding instructions for contributors,
+  including dependency setup, _PowerShell_ error handling, and source
+  version rules for _Pester_ conversion fixtures.
 
 ### Changed
 
@@ -16,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `Convert-PesterSyntax` now discards the error record from standalone
-  `Should -Throw` assertions without **-PassThru** in _Pester_ 6
+  foreground `Should -Throw` assertions without **-PassThru** in _Pester_ 6.
+  Background pipelines still return the job object
   ([issue #59](https://github.com/viscalyx/PesterConverter/issues/59)).
 
 ## [0.2.2] - 2026-07-06

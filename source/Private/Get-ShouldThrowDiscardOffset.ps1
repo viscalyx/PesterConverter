@@ -4,7 +4,7 @@
 
     .DESCRIPTION
         Pester 6 returns an error record by default. Discard the record only for
-        standalone assertions that do not request it with -PassThru.
+        standalone foreground assertions that do not request it with -PassThru.
 
     .PARAMETER CommandAst
         Specifies the original Should -Throw command.
@@ -52,6 +52,13 @@ function Get-ShouldThrowDiscardOffset
         $current.Parent.PipelineElements[-1] -eq $current)
     {
         $pipeline = $current.Parent
+
+        # A background pipeline returns a job that the caller can use.
+        if ($pipeline.Background)
+        {
+            return $null
+        }
+
         if ($pipeline.Parent -is [System.Management.Automation.Language.NamedBlockAst] -or
             $pipeline.Parent -is [System.Management.Automation.Language.StatementBlockAst])
         {
