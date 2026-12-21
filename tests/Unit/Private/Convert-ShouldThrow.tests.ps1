@@ -36,7 +36,7 @@ Describe 'Convert-ShouldThrow' {
 
                     $result = Convert-ShouldThrow -CommandAst $mockCommandAstPester5
 
-                    $result | Should-BeString -CaseSensitive 'Should-Throw ''MockErrorMessage'' ''MockErrorId'' ([System.Exception]) ''BecauseString'''
+                    $result | Should-BeString -CaseSensitive 'Should-Throw ''MockErrorMessage'' ''MockErrorId'' ([System.Exception]) -Because ''BecauseString'''
                 }
             }
 
@@ -142,7 +142,7 @@ Describe 'Convert-ShouldThrow' {
 
                         $result = Convert-ShouldThrow -CommandAst $mockCommandAstPester5 -UsePositionalParameters
 
-                        $result | Should-BeString -CaseSensitive 'Should-Throw ''MockErrorMessage'' ''MockErrorId'' ([System.Exception]) ''BecauseString'' -ScriptBlock ''ActualString'''
+                        $result | Should-BeString -CaseSensitive 'Should-Throw ''MockErrorMessage'' ''MockErrorId'' ([System.Exception]) -Because ''BecauseString'' -ScriptBlock ''ActualString'''
                     }
                 }
             }

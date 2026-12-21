@@ -36,21 +36,18 @@
                 Position 4: Because
 
         Pester 6 Syntax:
-            Should-Throw [-ScriptBlock] <ScriptBlock> [[-ExceptionType] <Type>] [[-ExceptionMessage] <String>] [[-FullyQualifiedErrorId] <String>] [-AllowNonTerminatingError] [[-Because] <String>]
+            Should-Throw [-ScriptBlock] <ScriptBlock> [[-ExceptionType] <Type>] [[-ExceptionMessage] <String>] [[-FullyQualifiedErrorId] <String>] [-AllowNonTerminatingError] [-Because <String>]
 
             Positional parameters:
                 Position 1: ExceptionMessage
                 Position 2: FullyQualifiedErrorId
                 Position 3: ExceptionType
-                Position 4: Because
 
         Conversion notes:
             Pester 6 returns the error record by default. Convert-PesterSyntax
             assigns standalone pipelines to $null unless -PassThru is enabled.
 
-            TODO: Verify the positional parameters in next v6 alpha, and that they
-                  are only the four. The code below assume they will be the same
-                  as v5 in a future v6 alpha.
+            Pester 6 requires the parameter name for -Because.
 #>
 function Convert-ShouldThrow
 {
@@ -135,6 +132,11 @@ function Convert-ShouldThrow
 
         $commandParameters = Get-PesterCommandParameter @getPesterCommandParameterParameters
 
+        if ($commandParameters.Because)
+        {
+            $commandParameters.Because.Positional = $false
+        }
+
         # Determine if named or positional parameters should be forcibly used
         if ($UseNamedParameters.IsPresent)
         {
@@ -160,11 +162,6 @@ function Convert-ShouldThrow
                     if ($commandParameters.ExceptionType)
                     {
                         $commandParameters.ExceptionType.Positional = $true
-
-                        if ($commandParameters.Because)
-                        {
-                            $commandParameters.Because.Positional = $true
-                        }
                     }
                 }
             }
@@ -173,7 +170,6 @@ function Convert-ShouldThrow
         $newExtentText += $commandParameters.ExpectedMessage.Positional ? (' {0}' -f $commandParameters.ExpectedMessage.ExtentText) : ''
         $newExtentText += $commandParameters.ErrorId.Positional ? (' {0}' -f $commandParameters.ErrorId.ExtentText) : ''
         $newExtentText += $commandParameters.ExceptionType.Positional ? (' {0}' -f $commandParameters.ExceptionType.ExtentText) : ''
-        $newExtentText += $commandParameters.Because.Positional ? (' {0}' -f $commandParameters.Because.ExtentText) : ''
 
         # Holds the new parameter names so they can be added in alphabetical order.
         $parameterNames = @{}

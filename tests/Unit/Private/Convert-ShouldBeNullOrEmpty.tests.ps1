@@ -72,7 +72,7 @@ Describe 'Convert-ShouldBeNullOrEmpty' {
 
                     $result = Convert-ShouldBeNullOrEmpty -CommandAst $mockCommandAstPester5
 
-                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy $true ''BecauseMockString'''
+                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy $true -Because ''BecauseMockString'''
                 }
             }
 
@@ -84,7 +84,7 @@ Describe 'Convert-ShouldBeNullOrEmpty' {
 
                     $result = Convert-ShouldBeNullOrEmpty -CommandAst $mockCommandAstPester5
 
-                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy $true ''BecauseMockString'''
+                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy $true -Because ''BecauseMockString'''
                 }
             }
 
@@ -144,7 +144,7 @@ Describe 'Convert-ShouldBeNullOrEmpty' {
 
                     $result = Convert-ShouldBeNullOrEmpty -CommandAst $mockCommandAstPester5
 
-                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy (Get-BooleanValue) ''BecauseMockString'''
+                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy (Get-BooleanValue) -Because ''BecauseMockString'''
                 }
             }
 
@@ -210,7 +210,7 @@ Describe 'Convert-ShouldBeNullOrEmpty' {
 
                     $result = Convert-ShouldBeNullOrEmpty -CommandAst $mockCommandAstPester5 -UsePositionalParameters
 
-                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy $true ''BecauseMockString'''
+                    $result | Should-BeString -CaseSensitive 'Should-BeFalsy $true -Because ''BecauseMockString'''
                 }
             }
         }

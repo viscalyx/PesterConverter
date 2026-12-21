@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The converter preserves captured output and command arguments.
   Background pipelines still return the job object
   ([issue #59](https://github.com/viscalyx/PesterConverter/issues/59)).
+  Converted `Should -Throw`, `Should -BeTrue`, `Should -BeFalse`, and
+  `Should -BeNullOrEmpty` assertions now use **-Because** by name, as
+  _Pester_ 6 requires.
 - Fixed integration checks that failed to install _Pester_ 5. All three
   platforms now use _Pester_ 5.9.0 and _Pester_ 6 from the build artifact.
 

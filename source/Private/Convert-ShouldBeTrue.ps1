@@ -34,17 +34,15 @@
                 Position 2: ActualValue
 
         Pester 6 Syntax:
-            Should-BeTrue [[-Actual] <Object>] [[-Because] <String>]
+            Should-BeTrue [[-Actual] <Object>] [-Because <String>]
 
             Positional parameters:
                 Position 1: Actual
-                Position 2: Because
 
         Conversion notes:
             If the Pester 5 syntax is negated it must be converted to Should-BeFalse.
 
-            If the Pester 5 syntax uses positional parameters, the conversion must
-            convert position 1 to position 2 and vice versa.
+            Pester 6 requires the parameter name for -Because.
 #>
 function Convert-ShouldBeTrue
 {
@@ -101,46 +99,18 @@ function Convert-ShouldBeTrue
 
         $commandParameters = Get-PesterCommandParameter @getPesterCommandParameterParameters
 
-        # Determine if named or positional parameters should be forcibly used
-        if ($UseNamedParameters.IsPresent)
+        # Pester 6 only accepts Actual by position.
+        if ($commandParameters.Because)
         {
-            $commandParameters.Keys.ForEach({ $commandParameters.$_.Positional = $false })
+            $commandParameters.Because.Positional = $false
         }
-        elseif ($UsePositionalParameters.IsPresent)
+
+        if ($commandParameters.ActualValue -and ($UseNamedParameters.IsPresent -or $UsePositionalParameters.IsPresent))
         {
-            # First set all to named parameters
-            $commandParameters.Keys.ForEach({ $commandParameters.$_.Positional = $false })
-
-            <#
-                If a previous positional parameter is missing then the ones behind
-                it cannot be set to positional.
-            #>
-            if ($commandParameters.Because)
-            {
-                $commandParameters.Because.Positional = $true
-
-                if ($commandParameters.ActualValue)
-                {
-                    $commandParameters.ActualValue.Positional = $true
-                }
-            }
+            $commandParameters.ActualValue.Positional = $UsePositionalParameters.IsPresent
         }
 
         $newExtentText += $commandParameters.ActualValue.Positional ? (' {0}' -f $commandParameters.ActualValue.ExtentText) : ''
-
-        if ($commandParameters.Because -and $commandParameters.Because.Positional)
-        {
-            # Only add second positional if the first positional was present.
-            if ($commandParameters.ActualValue.Positional)
-            {
-                $newExtentText += ' {0}' -f $commandParameters.Because.ExtentText
-            }
-            else
-            {
-                # First positional parameter was not present, so set the second to named parameter.
-                $commandParameters.Because.Positional = $false
-            }
-        }
 
         # Holds the new parameter names so they can be added in alphabetical order.
         $parameterNames = @{}
