@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Bump action Stale to v11
 
+### Fixed
+
+- `Convert-PesterSyntax` now discards the error record from standalone
+  `Should -Throw` assertions without **-PassThru** in _Pester_ 6
+  ([issue #59](https://github.com/viscalyx/PesterConverter/issues/59)).
+
 ## [0.2.2] - 2026-07-06
 
 ### Changed

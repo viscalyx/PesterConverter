@@ -45,9 +45,8 @@
                 Position 4: Because
 
         Conversion notes:
-            PassThru is the default in Pester 6, so it can be ignored in the conversion.
-            But must be handled if it can have negative impact were it was not used
-            before.
+            Pester 6 returns the error record by default. Convert-PesterSyntax
+            assigns standalone pipelines to $null unless -PassThru is enabled.
 
             TODO: Verify the positional parameters in next v6 alpha, and that they
                   are only the four. The code below assume they will be the same

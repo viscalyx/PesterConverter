@@ -230,13 +230,11 @@ function Convert-PesterSyntax
 
             if ($pesterCommandAst)
             {
-                <#
-                    Sort all CommandAsts by their start offset in descending order.
-                    The descending order is so that we can replace the original extent
-                    text with the new extent without reloading the script block AST.
-                #>
+                # Keep the original processing order for diagnostics.
                 $pesterCommandAst = $pesterCommandAst |
                     Sort-Object -Property { $_.Extent.StartOffset } -Descending
+
+                $edits = [System.Collections.Generic.List[System.Collections.Hashtable]]::new()
 
                 $writeProgressId2Parameters = @{
                     Id       = 2
@@ -428,6 +426,16 @@ function Convert-PesterSyntax
                                         else
                                         {
                                             $newExtentText = Convert-ShouldThrow -CommandAst $commandAst @convertParameters -ErrorAction 'Stop'
+
+                                            $discardOffset = Get-ShouldThrowDiscardOffset -CommandAst $commandAst
+                                            if ($null -ne $discardOffset)
+                                            {
+                                                $edits.Add(@{
+                                                    StartOffset = $discardOffset
+                                                    Length      = 0
+                                                    Text        = '$null = '
+                                                })
+                                            }
                                         }
 
                                         break
@@ -468,9 +476,20 @@ function Convert-PesterSyntax
 
                     if ($apply)
                     {
-                        # Replace the portion of the script that was converted.
-                        $convertedScriptText = $convertedScriptText.Remove($startOffset, $endOffset - $startOffset).Insert($startOffset, $newExtentText)
+                        $edits.Add(@{
+                            StartOffset = $startOffset
+                            Length      = $endOffset - $startOffset
+                            Text        = $newExtentText
+                        })
                     }
+                }
+
+                # Apply edits from right to left to preserve offsets inside pipeline input.
+                # At the same offset, replace the command before inserting its assignment.
+                $orderedEdits = $edits | Sort-Object -Property StartOffset, Length -Descending
+                foreach ($edit in $orderedEdits)
+                {
+                    $convertedScriptText = $convertedScriptText.Remove($edit.StartOffset, $edit.Length).Insert($edit.StartOffset, $edit.Text)
                 }
 
                 Write-Progress @writeProgressId2Parameters -Completed -PercentComplete 100 -Status $script:localizedData.Convert_PesterSyntax_WriteProgress_Id2_Status_Completed
