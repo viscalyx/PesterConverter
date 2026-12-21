@@ -14,13 +14,14 @@ trigger:
 variables:
   buildFolderName: output
   buildArtifactName: output
+  pester5Version: '5.9.0'
   testResultFolderName: testResults
   testArtifactName: 'testResults_$(System.JobAttempt)'
   sourceFolderName: source
   defaultBranch: main
   Agent.Source.Git.ShallowFetchDepth: 0
 
-# cSpell: ignore setvariable updatebuildnumber hqrmtest quickconfig viscalyx psresourceget
+# cSpell: ignore setvariable updatebuildnumber hqrmtest quickconfig viscalyx
 stages:
   - stage: Build
     jobs:
@@ -47,6 +48,17 @@ stages:
               pwsh: true
             env:
               ModuleVersion: $(NuGetVersionV2)
+          - pwsh: |
+              $modulePath = New-Item -ItemType Directory -Path './$(buildFolderName)/IntegrationModules' -Force
+              $pesterResource = @{
+                  Name = 'Pester'
+                  Version = '$(pester5Version)'
+                  Repository = 'PSGallery'
+                  Path = $modulePath.FullName
+              }
+              Save-PSResource @pesterResource -TrustRepository -ErrorAction 'Stop' -PassThru
+            displayName: 'Save Pester 5 for integration tests'
+            retryCountOnTaskFailure: 2
           - task: PublishPipelineArtifact@1
             displayName: 'Publish Build Artifact'
             inputs:
@@ -272,18 +284,8 @@ stages:
               artifactName: $(buildArtifactName)
               targetPath: '$(Build.SourcesDirectory)/$(buildFolderName)'
           - pwsh: |
-              ./build.ps1 -Tasks noop
-              New-Item -ItemType Directory -Path (Get-PSModulePath -Scope CurrentUser) -Force
-            name: currentUserModulePath
-            displayName: 'Validate CurrentUser Module Path'
-          - pwsh: |
-              & ([ScriptBlock]::Create((iwr 'bit.ly/psresourceget'))) -Force -Verbose
-              Get-Module -Name Microsoft.PowerShell.PSResourceGet -ListAvailable
-            name: bootstrapPSResourceGet
-            displayName: 'Bootstrap PSResourceGet'
-          - pwsh: |
-              Install-PSResource -Name 'Pester' -Version '[5.0,6.0)' -TrustRepository -ErrorAction 'Stop' -Confirm:$false -PassThru
-              Import-Module -Name Pester -MaximumVersion '5.*' -ErrorAction 'Stop' -PassThru
+              $manifest = './$(buildFolderName)/IntegrationModules/Pester/$(pester5Version)/Pester.psd1'
+              Import-Module -Name $manifest -ErrorAction 'Stop' -PassThru
               Invoke-Pester -Path '.\tests\Integration\Syntax\v5' -Output Detailed
             name: validatePesterSyntax_v5
             displayName: 'Validate Pester 5 Syntax'
@@ -302,8 +304,8 @@ stages:
               publishLocation: 'pipeline'
               parallel: true
           - pwsh: |
-              Install-PSResource -Name 'Pester' -Prerelease -TrustRepository -ErrorAction 'Stop' -Confirm:$false -PassThru
-              Import-Module -Name Pester -MaximumVersion '6.*' -ErrorAction 'Stop' -PassThru
+              ./build.ps1 -Tasks noop
+              Import-Module -Name 'Pester' -MinimumVersion '6.0' -MaximumVersion '6.*' -ErrorAction 'Stop' -PassThru
               Invoke-Pester -Path './ConversionTest/v6' -Output Detailed
             name: validatePesterSyntax_v6
             displayName: 'Validate Pester 6 Syntax'
