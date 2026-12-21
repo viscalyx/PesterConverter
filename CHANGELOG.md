@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Bump action Stale to v11
+- Moved module setup and cleanup for all unit tests to
+  `tests/Unit/Pester.BeforeContainer.ps1`.
 
 ### Fixed
 

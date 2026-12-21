@@ -15,35 +15,26 @@ applyTo: "tests/[Uu]nit/**/*.[Tt]ests.ps1"
 
 ## Test Setup Requirements
 
-Every new unit test file must begin with the following header template,
-before the first `Describe` block. In both new and existing files, extend the
-header with any setup or cleanup the test requires.
-
-- Load stub types referenced by module classes before importing the module.
-- If setup changes an existing environment variable, restore its previous
-  value in `AfterAll`.
+Start each new unit test file with this header before the first `Describe`
+block. Include `BeforeAll` only if the file needs additional setup and
+`AfterAll` only if it needs additional cleanup. Omit empty blocks.
 
 ```powershell
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '')]
 param ()
 
-BeforeAll {
-    $script:moduleName = '{ModuleName}'
-    Import-Module -Name $script:moduleName -ErrorAction 'Stop'
+BeforeAll {}
 
-    $PSDefaultParameterValues['InModuleScope:ModuleName'] = $script:moduleName
-    $PSDefaultParameterValues['Mock:ModuleName'] = $script:moduleName
-    $PSDefaultParameterValues['Should-Invoke:ModuleName'] = $script:moduleName
-    $PSDefaultParameterValues['Should-NotInvoke:ModuleName'] = $script:moduleName
-}
-
-AfterAll {
-    $PSDefaultParameterValues.Remove('InModuleScope:ModuleName')
-    $PSDefaultParameterValues.Remove('Mock:ModuleName')
-    $PSDefaultParameterValues.Remove('Should-Invoke:ModuleName')
-    $PSDefaultParameterValues.Remove('Should-NotInvoke:ModuleName')
-}
+AfterAll {}
 ```
+
+`tests/Unit/Pester.BeforeContainer.ps1` defines the _Pester_ defaults,
+setup, and cleanup shared by all unit tests. Add code to this script only
+if it applies to every unit test file. If the module requires stub types
+at import time, load them before the shared module import.
+
+If setup changes an existing environment variable, restore its previous
+value in `AfterAll`.
 
 ## Required Test Templates
 
