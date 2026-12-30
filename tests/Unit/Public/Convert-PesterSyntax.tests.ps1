@@ -316,7 +316,7 @@ Describe 'Convert-PesterSyntax' {
                 $mockAstExtentText = {
                     Describe 'Should -BeOfType' {
                         It 'Should -BeOfType' {
-                            'ActualValue' | Should -BeOfType [System.String] -Because 'BecauseString'
+                            $actualValue | Should -BeOfType [System.String] -Because 'BecauseString'
                         }
                     }
                 }.Ast.GetScriptBlock().ToString()
@@ -331,7 +331,7 @@ Describe 'Convert-PesterSyntax' {
 
                     Describe 'Should -BeOfType' {
                         It 'Should -BeOfType' {
-                            'ActualValue' | Should-HaveType ([System.String]) -Because 'BecauseString'
+                            Should-HaveType ([System.String]) -Actual $($actualValue) -Because 'BecauseString'
                         }
                     }
                 }.Ast.GetScriptBlock().ToString()
@@ -345,7 +345,7 @@ Describe 'Convert-PesterSyntax' {
                 $mockExpectedConvertedScript = {
                     Describe 'Should -BeOfType' {
                         It 'Should -BeOfType' {
-                            'ActualValue' | Should-HaveType -Because 'BecauseString' -Expected ([System.String])
+                            Should-HaveType -Actual $($actualValue) -Because 'BecauseString' -Expected ([System.String])
                         }
                     }
                 }.Ast.GetScriptBlock().ToString()
@@ -359,7 +359,7 @@ Describe 'Convert-PesterSyntax' {
                 $mockExpectedConvertedScript = {
                     Describe 'Should -BeOfType' {
                         It 'Should -BeOfType' {
-                            'ActualValue' | Should-HaveType ([System.String]) -Because 'BecauseString'
+                            Should-HaveType ([System.String]) $($actualValue) -Because 'BecauseString'
                         }
                     }
                 }.Ast.GetScriptBlock().ToString()
@@ -367,6 +367,170 @@ Describe 'Convert-PesterSyntax' {
                 $result = Convert-PesterSyntax -Path $mockScriptFilePath -UsePositionalParameters -PassThru
 
                 $result | Should-BeString -CaseSensitive -Expected $mockExpectedConvertedScript -TrimWhitespace
+            }
+        }
+
+        Context 'When a type assertion is in the middle of a pipeline' {
+            It 'Should group the upstream commands and keep the downstream command' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Pipeline.Tests.ps1'
+                $mockInput = 'Get-Item . | Select-Object -First 1 | Should -BeOfType [string] | Out-Null'
+                Set-Content -Path $mockPath -Value $mockInput -Encoding 'utf8'
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $expected = 'Should-HaveType ([string]) -Actual (Get-Item . | Select-Object -First 1) | Out-Null'
+                $result | Should-BeString -CaseSensitive -Expected $expected -TrimWhitespace
+            }
+        }
+
+        Context 'When a negated type assertion precedes another command' {
+            It 'Should keep the negation on the assertion' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Negation.Tests.ps1'
+                Set-Content -Path $mockPath -Value '2 | Should -Not -BeOfType [string] | Out-Null' -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $result | Should-BeString -CaseSensitive 'Should-NotHaveType ([string]) -Actual (2) | Out-Null'
+            }
+        }
+
+        Context 'When a comment separates the input and the type assertion' {
+            It 'Should keep the comment and indentation above the assertion' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Comment.Tests.ps1'
+                $mockInput = @'
+    $result | # Verify the returned object
+        Should -BeOfType [string]
+'@
+                Set-Content -Path $mockPath -Value $mockInput -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $expected = @'
+    # Verify the returned object
+    Should-HaveType ([string]) -Actual $($result)
+'@
+                $result | Should-BeString -CaseSensitive $expected
+            }
+        }
+
+        Context 'When a comment separates a returned value and its type assertion' {
+            BeforeDiscovery {
+                $returnComments = @(
+                    @{
+                        Kind      = 'block'
+                        Comment   = '<# Verify type #>'
+                        Separator = ' '
+                    }
+                    @{
+                        Kind      = 'line'
+                        Comment   = '# Verify type'
+                        Separator = [System.Environment]::NewLine
+                    }
+                )
+            }
+
+            It 'Should move the <Kind> comment above the entire return statement' -ForEach $returnComments {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Return.Tests.ps1'
+                $mockInput = '    return $result | ' + $Comment + $Separator + 'Should -BeOfType [string]'
+                Set-Content -Path $mockPath -Value $mockInput -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $expected = '    ' + $Comment + [System.Environment]::NewLine +
+                    '    return Should-HaveType ([string]) -Actual $($result)'
+                $result | Should-BeString -CaseSensitive $expected
+            }
+        }
+
+        Context 'When a single item is piped from an array without a unary comma' {
+            It 'Should check the type of the item in Pester 6' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'SingleItem.Tests.ps1'
+                Set-Content -Path $mockPath -Value {
+                    Describe 'Single item' {
+                        It 'Should accept an integer' {
+                            @(1) | Should -BeOfType [int]
+                        }
+
+                        It 'Should reject an integer' {
+                            $items = @(1)
+                            $items | Should -Not -BeOfType [int]
+                        }
+                    }
+                }
+
+                Convert-PesterSyntax -Path $mockPath -Pester6 -Force
+                $PesterPreference = New-PesterConfiguration
+                $result = Invoke-Pester -Path $mockPath -Output None -PassThru
+
+                $result.Tests[0].Result | Should-Be -Expected 'Passed'
+                $result.Tests[1].Result | Should-Be -Expected 'Failed'
+                $result.Tests[1].ErrorRecord[0].Exception.Message | Should-MatchString -Expected '\[int\] 1'
+            }
+        }
+
+        Context 'When a unary comma protects a typed array from enumeration' {
+            BeforeDiscovery {
+                $arrayCases = foreach ($initializer in @('@()', "'a'", "'a', 'b'"))
+                {
+                    foreach ($expression in @(', $result', '(, $result)'))
+                    {
+                        @{
+                            Initializer = $initializer
+                            Expression  = $expression
+                        }
+                    }
+                }
+            }
+
+            It 'Should pass the original array for <Expression> initialized with <Initializer>' -ForEach $arrayCases {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Array.Tests.ps1'
+                $declaration = '[string[]] $result = ' + $Initializer + [System.Environment]::NewLine
+                $mockInput = $declaration + $Expression + ' | Should -BeOfType [string[]]'
+                Set-Content -Path $mockPath -Value $mockInput -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $expected = $declaration + 'Should-HaveType ([string[]]) -Actual $result'
+                $result | Should-BeString -CaseSensitive $expected
+            }
+        }
+
+        Context 'When the input and assertion redirect output' {
+            It 'Should keep each redirection on its original command' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Redirection.Tests.ps1'
+                $mockInput = '$value > input.txt | Should -BeOfType [string] > assertion.txt'
+                Set-Content -Path $mockPath -Value $mockInput -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $expected = 'Should-HaveType ([string]) -Actual ($value > input.txt) > assertion.txt'
+                $result | Should-BeString -CaseSensitive $expected
+            }
+        }
+
+        Context 'When the expected type expression changes the input variable' {
+            It 'Should evaluate the input first even in positional mode' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Order.Tests.ps1'
+                $mockInput = '$result | Should -BeOfType $([void]($result = 1); [string])'
+                Set-Content -Path $mockPath -Value $mockInput -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru -UsePositionalParameters
+
+                $expected = 'Should-HaveType -Actual $($result) -Expected $([void]($result = 1); [string])'
+                $result | Should-BeString -CaseSensitive $expected
+            }
+        }
+
+        Context 'When the input to a type assertion contains another assertion' {
+            It 'Should convert both assertions without a trailing newline' {
+                $mockPath = Join-Path -Path $TestDrive -ChildPath 'Nested.Tests.ps1'
+                $mockInput = '{ 1 | Should -Be 1 } | Should -BeOfType [scriptblock]'
+                Set-Content -Path $mockPath -Value $mockInput -Encoding 'utf8' -NoNewline
+
+                $result = Convert-PesterSyntax -Path $mockPath -PassThru
+
+                $expected = 'Should-HaveType ([scriptblock]) -Actual ({ 1 | Should-Be 1 })'
+                $result | Should-BeString -CaseSensitive -Expected $expected
             }
         }
 

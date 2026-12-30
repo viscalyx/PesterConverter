@@ -97,7 +97,7 @@ Describe 'Convert-ShouldNotThrow' {
                         "throw 'five'" |
                             ForEach-Object { [scriptblock]::Create($_) } |
                                 Should -Throw -Not
-                    }.Ast.Find({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $false)
+                    }.Ast.EndBlock.Statements[0].PipelineElements[-1]
 
                     $result = Convert-ShouldNotThrow -CommandAst $mockCommandAstPester5
 

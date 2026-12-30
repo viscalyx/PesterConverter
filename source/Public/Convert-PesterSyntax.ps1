@@ -230,9 +230,9 @@ function Convert-PesterSyntax
 
             if ($pesterCommandAst)
             {
-                # Keep the original processing order for diagnostics.
+                # Process nested assertions before the commands that consume their output.
                 $pesterCommandAst = $pesterCommandAst |
-                    Sort-Object -Property { $_.Extent.StartOffset } -Descending
+                    Sort-Object -Property { $_.Extent.EndOffset }
 
                 $edits = [System.Collections.Generic.List[System.Collections.Hashtable]]::new()
 
@@ -378,7 +378,14 @@ function Convert-PesterSyntax
 
                                     'BeOfType'
                                     {
-                                        $newExtentText = Convert-ShouldBeOfType -CommandAst $commandAst @convertParameters -ErrorAction 'Stop'
+                                        $editParameters = @{
+                                            CommandAst        = $commandAst
+                                            ConvertParameters = $convertParameters
+                                            Edits             = $edits
+                                        }
+
+                                        $edits.Add((Get-ShouldBeOfTypeEdit @editParameters -ErrorAction 'Stop'))
+                                        $apply = $false
 
                                         break
                                     }

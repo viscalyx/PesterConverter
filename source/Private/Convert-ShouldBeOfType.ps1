@@ -12,6 +12,9 @@
     .PARAMETER Pester6
         Specifies that the command should be converted to Pester version 6 syntax.
 
+    .PARAMETER PipelineInput
+        The text to place in the actual argument for a piped assertion.
+
     .PARAMETER UseNamedParameters
         Specifies whether to use named parameters in the converted syntax.
 
@@ -24,6 +27,12 @@
         Convert-ShouldBeOfType -CommandAst $commandAst -Pester6
 
         This example converts the `Should -BeOfType [System.String]` command to Pester 6 syntax.
+
+    .EXAMPLE
+        $commandAst = { $result | Should -BeOfType [string] }.Ast.EndBlock.Statements[0].PipelineElements[1]
+        Convert-ShouldBeOfType -CommandAst $commandAst -Pester6 -PipelineInput '$result'
+
+        Returns `Should-HaveType ([string]) -Actual $result`.
 
     .NOTES
         Pester 5 Syntax:
@@ -42,6 +51,9 @@
                 Position 2: Actual
 
         Conversion notes:
+            Pass the actual value as an argument to preserve its original type.
+            PowerShell can change the type of a collection in the pipeline.
+
             The expected value should be surrounded by parenthesis after conversion
             in v6, e.g. `[System.String]` -> `([System.String])`.
 
@@ -75,7 +87,11 @@ function Convert-ShouldBeOfType
 
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
-        $UsePositionalParameters
+        $UsePositionalParameters,
+
+        [Parameter()]
+        [System.String]
+        $PipelineInput
     )
 
     $assertBoundParameterParameters = @{
@@ -120,6 +136,14 @@ function Convert-ShouldBeOfType
 
         $commandParameters = Get-PesterCommandParameter @getPesterCommandParameterParameters
 
+        if ($PipelineInput)
+        {
+            $commandParameters.ActualValue = @{
+                ExtentText = $PipelineInput
+                Positional = $false
+            }
+        }
+
         # Parameter 'Because' is only supported as named parameter in Pester 6 syntax.
         if ($commandParameters.Because)
         {
@@ -149,6 +173,13 @@ function Convert-ShouldBeOfType
                     $commandParameters.ActualValue.Positional = $true
                 }
             }
+        }
+
+        # Bind the input first if the expected type expression can change its value.
+        if ($PipelineInput -and $commandParameters.ExpectedType.ExtentText -match '^[$@]?\(')
+        {
+            $commandParameters.ExpectedType.Positional = $false
+            $commandParameters.ActualValue.Positional = $false
         }
 
         # '[System.String]' -match '^\[.+\]$'

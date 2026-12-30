@@ -139,6 +139,21 @@ Describe 'Convert-ShouldBeOfType' {
             }
         }
 
+        Context 'When a variable is piped into a negated type assertion' {
+            It 'Should pass the variable as an argument and preserve the reason' {
+                InModuleScope -ScriptBlock {
+                    $mockCommandAst = {
+                        $result | Should -Not -BeOfType 'PSCustomObject' -Because 'check the result'
+                    }.Ast.Find({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $false)
+
+                    Set-StrictMode -Version 1.0
+                    $result = Convert-ShouldBeOfType -CommandAst $mockCommandAst -PipelineInput '$result'
+
+                    $result | Should-BeString -CaseSensitive 'Should-NotHaveType ''PSCustomObject'' -Actual $result -Because ''check the result'''
+                }
+            }
+        }
+
         Context 'When the tests are negated' {
             It 'Should convert `Should -Not -Be 1` correctly' {
                 InModuleScope -ScriptBlock {
