@@ -108,6 +108,21 @@ Describe 'Convert-ShouldNotThrow' {
             }
         }
 
+        Context 'When a command follows the negated assertion' {
+            It 'Should discard only the output from the script block' {
+                InModuleScope -ScriptBlock {
+                    $mockCommandAst = {
+                        Should -Not -Throw -ActualValue $action | Measure-Object
+                    }.Ast.EndBlock.Statements[0].PipelineElements[0]
+
+                    Set-StrictMode -Version 1.0
+                    $result = Convert-ShouldNotThrow -CommandAst $mockCommandAst -Pester6
+
+                    $result | Should-BeString -Expected '& ($action) > $null'
+                }
+            }
+        }
+
         Context 'When the tests are affirming' {
             It 'Should convert `Should -Throw` correctly' {
                 InModuleScope -ScriptBlock {

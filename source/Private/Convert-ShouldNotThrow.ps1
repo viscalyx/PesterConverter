@@ -20,10 +20,10 @@
         where supported.
 
     .EXAMPLE
-        $commandAst = [System.Management.Automation.Language.Parser]::ParseInput('Should -Not -Throw')
-        Convert-ShouldThrow -CommandAst $commandAst -Pester6
+        $commandAst = { { 1 } | Should -Not -Throw | Out-Null }.Ast.EndBlock.Statements[0].PipelineElements[1]
+        Convert-ShouldNotThrow -CommandAst $commandAst -Pester6
 
-        This example converts the `Should -Not -Throw` command to Pester 6 syntax.
+        Returns `& ({ 1 }) > $null`. The next command receives no output from the block.
 
     .NOTES
         Pester 5 Syntax:
@@ -97,7 +97,17 @@ function Convert-ShouldNotThrow
                 Must extract the scriptblock from the CommandAst extent, the scriptblock
                 is passed as the parameter ActualValue or passed thru the pipeline.
             #>
-            $newExtentText = '$null = & ({0})' -f (Get-PipelineBeforeShould -CommandAst $CommandAst -ParameterName 'ActualValue' -ParsePipeline)
+            $actualValue = Get-PipelineBeforeShould -CommandAst $CommandAst -ParameterName 'ActualValue' -ParsePipeline
+
+            if ($CommandAst.Parent.PipelineElements[-1] -eq $CommandAst)
+            {
+                $newExtentText = '$null = & ({0})' -f $actualValue
+            }
+            else
+            {
+                # An assignment would discard the output of the entire pipeline.
+                $newExtentText = '& ({0}) > $null' -f $actualValue
+            }
         }
         else
         {

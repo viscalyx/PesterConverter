@@ -4,8 +4,8 @@
 
     .DESCRIPTION
         The Get-PipelineBeforeShould function is used to retrieve the script block
-        associated with a pipeline or parameter. It can be used to extract the script
-        block from a pipeline or from a specific parameter.
+        from a parameter or from the pipeline elements before the specified
+        command. It excludes the command and the elements that follow it.
 
     .PARAMETER CommandAst
         The CommandAst parameter specifies the command AST (Abstract Syntax Tree)
@@ -77,15 +77,16 @@ function Get-PipelineBeforeShould
         # Check if we need to parse the pipeline
         if (-not $scriptBlock -and $ParsePipeline.IsPresent)
         {
-            # Attempt to find a pipeline before the CommandAst in the script
             $pipelineAst = $CommandAst.Parent
-
-            # Only get the scriptblock if the pipeline has more than one element
-            if ($pipelineAst -is [System.Management.Automation.Language.PipelineAst] -and $pipelineAst.PipelineElements.Count -gt 1)
+            if ($pipelineAst -is [System.Management.Automation.Language.PipelineAst])
             {
-                # If a pipeline is found, get all the pipeline elements except the one that is the CommandAst
-                $lastPipelineElement = $pipelineAst.PipelineElements[-1]
-                $scriptBlock = $pipelineAst.Extent.Text.Replace($lastPipelineElement.Extent.Text, '').TrimEnd(" |`r`n")
+                $commandIndex = $pipelineAst.PipelineElements.IndexOf($CommandAst)
+                if ($commandIndex -gt 0)
+                {
+                    $previousElement = $pipelineAst.PipelineElements[$commandIndex - 1]
+                    $length = $previousElement.Extent.EndOffset - $pipelineAst.Extent.StartOffset
+                    $scriptBlock = $pipelineAst.Extent.Text.Substring(0, $length)
+                }
             }
         }
 

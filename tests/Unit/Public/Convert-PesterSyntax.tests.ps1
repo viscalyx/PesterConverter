@@ -777,6 +777,50 @@ Describe 'Convert-PesterSyntax' {
             }
         }
 
+        Context 'When a command follows Should -Not -Throw' {
+            It 'Should run the block once and preserve the next command and its output' {
+                $mockScriptFilePath = Join-Path -Path $TestDrive -ChildPath 'NoThrow.Tests.ps1'
+                Set-Content -Path $mockScriptFilePath -Value {
+                    Describe 'No exception' {
+                        It 'Should count only the output from the assertion' {
+                            $counter = @{ Calls = 0 }
+                            { $counter.Calls++; 42 } | Should -Not -Throw | Measure-Object
+                            $counter.Calls
+                        }
+                    }
+                }
+
+                Convert-PesterSyntax -Path $mockScriptFilePath -Pester6 -Force
+                $PesterPreference = New-PesterConfiguration
+                $result = Invoke-Pester -Path $mockScriptFilePath -Output None -PassThru
+
+                $result.Tests[0].Result | Should-Be -Expected 'Passed'
+                $result.Tests[0].StandardOutput.Count | Should-Be -Expected 2
+                $result.Tests[0].StandardOutput[0].Count | Should-Be -Expected 0
+                $result.Tests[0].StandardOutput[1] | Should-Be -Expected 1
+            }
+
+            It 'Should propagate the exception and keep Out-Null' {
+                $mockScriptFilePath = Join-Path -Path $TestDrive -ChildPath 'NoThrow.Tests.ps1'
+                Set-Content -Path $mockScriptFilePath -Value {
+                    Describe 'Exception' {
+                        It 'Should fail with the original exception' {
+                            { throw 'sample' } | Should -Not -Throw | Out-Null
+                        }
+                    }
+                }
+
+                Convert-PesterSyntax -Path $mockScriptFilePath -Pester6 -Force
+                $convertedScript = Get-Content -Path $mockScriptFilePath -Raw
+                $PesterPreference = New-PesterConfiguration
+                $result = Invoke-Pester -Path $mockScriptFilePath -Output None -PassThru
+
+                $convertedScript | Should-MatchString -Expected '\| Out-Null'
+                $result.Tests[0].Result | Should-Be -Expected 'Failed'
+                $result.Tests[0].ErrorRecord[0].Exception.Message | Should-BeString -Expected 'sample'
+            }
+        }
+
         Context 'When converting Should -Throw' {
             BeforeAll {
                 $mockAstExtentText = {

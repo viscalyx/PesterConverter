@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep the commands after `Should -Not -Throw` in a pipeline. Run the script
+  block once and discard its output in _Pester_ 6
+  ([issue #65](https://github.com/viscalyx/PesterConverter/issues/65)).
 - Preserve the type of a single piped item or an array protected by a unary
   comma in `Should-HaveType` and `Should-NotHaveType` in _Pester_ 6
   ([issue #51](https://github.com/viscalyx/PesterConverter/issues/51)).
