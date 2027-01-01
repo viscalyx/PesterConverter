@@ -4,7 +4,8 @@
 
     .DESCRIPTION
         The Convert-PesterSyntax command converts the syntax of a file to the syntax
-        of a newer Pester version.
+        of a newer Pester version. For `Should -Not -Throw`, the converted
+        script runs the block and keeps the commands that follow the assertion.
 
     .PARAMETER Path
         Specifies the path of the file(s) to be converted. This parameter is mandatory
@@ -426,9 +427,8 @@ function Convert-PesterSyntax
                                         {
                                             $newExtentText = Convert-ShouldNotThrow -CommandAst $commandAst @convertParameters -ErrorAction 'Stop'
 
-                                            # Change start and end offsets to replace the entire commandAst.Parent.Extent.Text.
+                                            # Replace the input through Should. Keep the rest of the pipeline.
                                             $startOffset = $commandAst.Parent.Extent.StartOffset
-                                            $endOffset = $commandAst.Parent.Extent.EndOffset
                                         }
                                         else
                                         {

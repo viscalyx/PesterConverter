@@ -12,6 +12,10 @@ Describe 'Should -Not -Throw' {
             } | Should -Not -Throw -Because 'BecauseString' -ExceptionType ([System.Exception]) -ErrorId 'MockErrorId' -ExpectedMessage 'MockErrorMessage'
         }
 
+        It 'Should keep the command after the assertion' {
+            { 1 } | Should -Not -Throw | Out-Null
+        }
+
         It 'Should convert `$scriptBlock | Should -Not -Throw` correctly' {
             $scriptBlock = {
                 $null = 1 + 1

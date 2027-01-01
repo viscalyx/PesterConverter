@@ -70,8 +70,9 @@ Describe 'Get-PipelineBeforeShould' {
         InModuleScope -ScriptBlock {
             $mockCommandAst = {
                 Get-Something | Get-ScriptBlock | Should -Not -Throw 'MockErrorMessage'
-            }.Ast.Find({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $false)
+            }.Ast.EndBlock.Statements[0].PipelineElements[-1]
 
+            Set-StrictMode -Version 1.0
             $result = Get-PipelineBeforeShould -CommandAst $mockCommandAst -ParameterName 'ActualValue' -ParsePipeline
 
             $result | Should-BeString -CaseSensitive 'Get-Something | Get-ScriptBlock'
@@ -84,12 +85,28 @@ Describe 'Get-PipelineBeforeShould' {
                 Get-Something |
                     Get-ScriptBlock |
                         Should -Not -Throw 'MockErrorMessage'
-            }.Ast.Find({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $false)
+            }.Ast.EndBlock.Statements[0].PipelineElements[-1]
 
+            Set-StrictMode -Version 1.0
             $result = Get-PipelineBeforeShould -CommandAst $mockCommandAst -ParameterName 'ActualValue' -ParsePipeline
 
             $result | Should-BeString -CaseSensitive 'Get-Something |
                     Get-ScriptBlock'
+        }
+    }
+
+    Context 'When the assertion is in the middle of a pipeline' {
+        It 'Should return only the input up to the preceding command' {
+            InModuleScope -ScriptBlock {
+                $mockCommandAst = {
+                    'Out-Null' | Get-ScriptBlock | Should -Not -Throw | Out-Null
+                }.Ast.EndBlock.Statements[0].PipelineElements[2]
+
+                Set-StrictMode -Version 1.0
+                $result = Get-PipelineBeforeShould -CommandAst $mockCommandAst -ParsePipeline
+
+                $result | Should-BeString -Expected "'Out-Null' | Get-ScriptBlock"
+            }
         }
     }
 
